@@ -11,6 +11,7 @@ IF "%1" == "MSC" GOTO msc
 IF "%1" == "OWC" GOTO owc
 IF "%1" == "TESTS" GOTO tests
 IF "%1" == "BENCH" GOTO bench
+IF "%1" == "DEMOS" GOTO demos
 echo Invalid argument: %1 use MSC or OWC
 GOTO end
 
@@ -33,6 +34,22 @@ time > BENCH.LOG
 %EXE% /B demo\tak.scm >> BENCH.LOG
 time >> BENCH.LOG
 GOTO end
+
+:demos
+cls
+%EXE% /B demo\ab.scm
+pause
+cls
+%EXE% /B demo\fractal.scm
+pause
+cls
+%EXE% /B demo\pipe.scm
+pause
+%EXE% /B demo\pal.scm
+pause
+%EXE% /B demo\xpm.scm
+pause
+%EXE% /B demo\logo.scm
 
 :end
 SET EXE=

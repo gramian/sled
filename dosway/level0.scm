@@ -8,7 +8,7 @@
   (w w w w w w w w)))
 
 (define notes '(
-  (1 w This is a sign)))
+  (1 w this is a sign)))
 
 (define next 'level1.scm)
 

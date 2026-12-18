@@ -106,7 +106,7 @@ nil
 
 (check 'ver 'a (symbol? ver))
 
-(check 'ver 'b (equiv? ver 'sled-0.8))
+(check 'ver 'b (equiv? ver 'sled-0.9))
 
 (newline)
 

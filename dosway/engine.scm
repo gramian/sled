@@ -28,17 +28,18 @@
 ;; print words separated by spaces
 (define say (lambda (w)
   (if w (begin (print (head w))
-               (map (lambda (x) (print _ x)) (tail w))))))
+               (if (tail w) (print _))
+               (self (tail w))))))
 
 ;; texture key of tile t: all signs look alike, the exit depends on the quest
 (define kind (lambda (t f)
-  (let (n (get t notes))
-    (if n
-      (if (equiv? (get f rev) (head n)) 'q 'w)
-      (case t
-        (x (if (drop seen notes) 'x 'u))
-        (w 'w)
-           '_)))))
+  (case t
+    (_ '_)
+    (s '_)
+    (w 'w)
+    (x (if (drop seen notes) 'x 'u))
+       (let (n (get t notes))
+         (if n (if (equiv? (get f rev) (head n)) 'q 'w) '_)))))
 
 ;; read tile from map at position p
 (define tile (lambda (p)
@@ -56,24 +57,25 @@
 
 ;; Textures (left front) of tile t in depth table e
 (define tex (lambda (p d e)
-  (get (kind (tile (step p d)) d) e)))
+  (get (kind (tile p) d) e)))
 
 ;; draws textures based on position direction
-(define ray (lambda (p d v)
+(define ray (lambda (p l r v)
   (if v
     (let (e (head v))                                ; get current view depth
-      (scm 'draw (head (tex p (get d ccw) e)) 'l)
-      (scm 'draw (head (tex p (get d cw) e)) 'r 'f)
-      (let (f (tail (tex p d e)))
+    (let (n (step p dir))
+      (scm 'draw (head (tex (step p l) l e)) 'l)
+      (scm 'draw (head (tex (step p r) r e)) 'r 'f)
+      (let (f (tail (tex n dir e)))
         (if f (scm 'draw (head f))                   ; draw facing wall
-              (self (step p d) d (tail v))))))))
+              (self n l r (tail v)))))))))
 
 ;; draw scene
 (define draw (lambda ()
   (scm 'draw (get dir skies) 't)  ; sky depends on direction
   (scm 'draw 'floor 'b)           ; floor
   (scm 'reset)                    ; both edges are used up: restore them
-  (ray pos dir views)
+  (ray pos (get dir ccw) (get dir cw) views)
   (scm 'show)
   (print dir _ _)
   (say msg)
@@ -143,6 +145,7 @@
 
 ;; start level
 (define play (lambda (d)
+  (assert (scm 'set?) 'no-scm)         ; ensure SCM is available
   (setup d)                            ; load graphics
   (define pos (start grid))            ; locate starting position
   (if pos (loop) (error 'no-start))))  ; enter game loop

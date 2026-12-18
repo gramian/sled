@@ -1,6 +1,6 @@
 # SLED - Schemy LISP en DOS
 
-## Version (0.8) Features
+## Version (0.9) Features
 
 * Scheme-inspired
 * LISP Interpreter
@@ -36,10 +36,10 @@ Processor) with functionality (largely) inspired by **Scheme**. Originally
 derived from the fantastic [Kilo LISP](https://t3x.org/klisp), with some
 features (such as macros) removed, and enhanced with others, SLED can be
 classified as an Ur-Lisp and runs on a **DOS** (Disk Operating System) such as
-[FreeDOS](https://freedos.org), [DR DOS](https://www.dr-dos.com), or
+[FreeDOS](https://freedos.org) or
 [MS-DOS](https://en.wikipedia.org/wiki/MS-DOS), as well as on DOS-emulators like
-[DOSBox](https://dosbox.com), [DOSBox-X](https://dosbox-x.com), or
-[DOSBox-Staging](https://www.dosbox-staging.org).
+[DOSBox](https://dosbox.com), [DOSBox-X](https://github.com/joncampbell123/dosbox-x),
+[DOSBox-Staging](https://www.dosbox-staging.org), or [iDOS](https://litchie.com/dospad).
 For an overview of provided symbols, special forms, builtin functions, and
 standard library see the [index](#index).
 Get SLED:
@@ -266,21 +266,22 @@ Missing arguments are set to `nil`, which makes recursive function definition
 more comfortable.
 
 ```
-(map f)  ; → (map f nil) → nil
+(map f)  ; -> (map f nil) -> nil
 ```
 
 ### Scope
 
 There are two types of bindings: local and global. Local bindings such as
 arguments or `let`-bindings have lexical scope. Global bindings are
-`define`-bindings and have no scope, wherever they appear they take precedence.
+created by `define` which always writes to the global even if a local of the
+same name exists.
 
 ### Recursion
 
 LISPs rely on recursion instead of iteration. Recursion refers to a function
 calling itself. Two features of SLED help avoid a stack overflow in deep
 recursions: the trampoline evaluator and tail-call optimization (TCO). TCO
-works for `lambda`, `let`, `begin`, `if`, `ifnil`, and `apply`.
+works for `lambda`, `let`, `begin`, `if`, `ifnil`, `case`, and `apply`.
 Additionally, TCO works for `cons` if the recursion runs in the second argument.
 
 ### Errors
@@ -410,6 +411,23 @@ input echo. These extended characters pollute the input stream and can cause an
 error in an input line even if deleted. Hence, a line containing an extended
 character throws an error and discards the line.
 
+### Writing
+
+SLED includes builtin function to read files (`load`) and keyboard input
+(`read`), but no function to write files. However, SLED can write to a file
+using pipes:
+
+```cmd
+C:\> sled /b my\code.scm > output.scm
+```
+
+```cmd
+C:\> sled /b my\code.scm > log.txt
+```
+
+The contents depend on how `print` is used, as it can print S-expressions or
+plain symbols.
+
 ### Exiting
 
 There are two regular ways to exit `sled`.
@@ -461,13 +479,13 @@ Parentheses inside a comment form need to be balanced:
 
 ```
 (comment ())  ; OK
-(comment ()   ; → error
+(comment ()   ; -> error
 ```
 
 Note that a comment form cannot be quoted directly:
 
 ```
-'(comment test)           ; → error
+'(comment test)           ; -> error
 '(a (comment ignored) b)  ; (a b)
 ```
 
@@ -574,10 +592,10 @@ This **standard library** binary predicate answers if both arguments are not
 `nil`; use to make compound conditionals simpler.
 
 ```
-(and? nil nil)    ; → nil
-(and? nil true)   ; → nil
-(and? true nil)   ; → nil
-(and? true true)  ; → true
+(and? nil nil)    ; -> nil
+(and? nil true)   ; -> nil
+(and? true nil)   ; -> nil
+(and? true true)  ; -> true
 ```
 
 > **NOTE:** Unlike in Scheme, this is not a special form of variadic arguments
@@ -604,11 +622,11 @@ This **standard library** binary function returns a list consisting of the
 second argument list concatenated to the end of the first argument list.
 
 ```
-(append nil (list 'a))        ; → (a)
-(append (list 'a) nil)        ; → (a)
-(append (list 'a) (list 'b))  ; → (a b)
-(append '(a b) '(c d))        ; → (a b c d)
-(append '(a) 'b)              ; → (a . b)
+(append nil (list 'a))        ; -> (a)
+(append (list 'a) nil)        ; -> (a)
+(append (list 'a) (list 'b))  ; -> (a b)
+(append '(a b) '(c d))        ; -> (a b c d)
+(append '(a) 'b)              ; -> (a . b)
 ```
 
 ---
@@ -619,7 +637,7 @@ This **builtin** binary function evaluates the first argument function with the
 second argument list as arguments.
 
 ```
-(apply list '(a b c))  ; → (a b c)
+(apply list '(a b c))  ; -> (a b c)
 ```
 
 ---
@@ -641,9 +659,9 @@ is returned.
 This **builtin** unary predicate answers if the argument is an atom.
 
 ```
-(atom? nil)   ; → true
-(atom? true)  ; → true
-(atom? '(a))  ; → nil
+(atom? nil)   ; -> true
+(atom? true)  ; -> true
+(atom? '(a))  ; -> nil
 ```
 
 ---
@@ -654,8 +672,8 @@ This **special form** evaluates its arguments in sequence and returns the last
 argument's return value.
 
 ```
-(begin (print 'a) (print 'b) 'c)  ; → c
-(begin)                           ; → nil
+(begin (print 'a) (print 'b) 'c)  ; -> c
+(begin)                           ; -> nil
 ```
 
 ---
@@ -676,7 +694,7 @@ a symbol first element.
 (case 'x
   (x (print 'x) '1)
   (y (print 'y) '2)
-  (print '0))        ; → 1
+  (print '0))        ; -> 1
 ```
 
 ---
@@ -702,7 +720,7 @@ the third argument is then applied to the previous return value and so on;
 the final argument's return value is returned as result.
 
 ```
-(compose nil inc inc)  ; → (nil nil)
+(compose nil inc inc)  ; -> (nil nil)
 ```
 
 ---
@@ -713,7 +731,7 @@ This **builtin** binary function returns a pair with the first argument as head
 and second argument as tail.
 
 ```
-(cons 'a 'b)  ; → (a . b)
+(cons 'a 'b)  ; -> (a . b)
 ```
 
 ---
@@ -724,7 +742,7 @@ This **standard library** unary function returns the tail of a list if not
 empty; use to decrement tally numbers.
 
 ```
-(dec '(nil . nil))  ; → nil
+(dec '(nil . nil))  ; -> nil
 ```
 
 ---
@@ -737,7 +755,7 @@ except special symbols, special forms, builtin functions, or standard library
 symbols.
 
 ```
-(define hello 'world)  ; → world
+(define hello 'world)  ; -> world
 ```
 
 > **NOTE:** `define` always affects the global binding, also when used inside
@@ -751,8 +769,8 @@ This **builtin** unary predicate answers if the argument symbol is already
 defined at global scope.
 
 ```
-(defined? 'defined?)   ; → true
-(defined? 'undefined)  ; → nil
+(defined? 'defined?)   ; -> true
+(defined? 'undefined)  ; -> nil
 ```
 
 ---
@@ -764,8 +782,8 @@ argument list exceeding the length of the first argument list. Use also to
 detect if the first list is shorter than the second.
 
 ```
-(drop nil (list nil))  ; → (nil)
-(drop (list nil) nil)  ; → nil
+(drop nil (list nil))  ; -> (nil)
+(drop (list nil) nil)  ; -> nil
 ```
 
 ---
@@ -775,7 +793,7 @@ detect if the first list is shorter than the second.
 This **builtin** unary predicate answers if its argument is the empty list.
 
 ```
-(empty? nil)  ; → true
+(empty? nil)  ; -> true
 ```
 
 ---
@@ -785,7 +803,7 @@ This **builtin** unary predicate answers if its argument is the empty list.
 This **builtin** thunk prints the current user-defined symbols.
 
 ```
-(env)  ; → nil
+(env)  ; -> nil
 ```
 
 ---
@@ -808,8 +826,8 @@ recursively equal. Use to compare pairs and lists, however `equal?` falls back
 to `equiv?` for atoms.
 
 ```
-(equal? '(nil nil) (list nil nil))  ; → true
-(equal? nil nil)                    ; → true
+(equal? '(nil nil) (list nil nil))  ; -> true
+(equal? nil nil)                    ; -> true
 ```
 
 ---
@@ -820,7 +838,7 @@ This **builtin** binary predicate answers if the arguments are shallowly equal.
 Use to compare atoms.
 
 ```
-(equiv? nil nil)  ; → true
+(equiv? nil nil)  ; -> true
 ```
 
 ---
@@ -830,8 +848,8 @@ Use to compare atoms.
 This **special symbol** marks an error state.
 
 ```
-(head nil)        ; → ? type
-(equiv? err ans)  ; → true
+(head nil)        ; -> ? type
+(equiv? err ans)  ; -> true
 ```
 
 ---
@@ -854,8 +872,8 @@ This **standard library** thunk predicate answers if the previous evaluation
 resulted in an error.
 
 ```
-(head nil)  ; → ? type
-(error?)    ; → true
+(head nil)  ; -> ? type
+(error?)    ; -> true
 ```
 
 ---
@@ -876,9 +894,9 @@ This **builtin** procedure triggers garbage collection. Node usage is printed if
 an argument is provided which is not `nil`.
 
 ```
-(gc)       ; → nil
-(gc nil)   ; → nil
-(gc true)  ; → nil
+(gc)       ; -> nil
+(gc nil)   ; -> nil
+(gc true)  ; -> nil
 ```
 
 ---
@@ -890,8 +908,8 @@ argument symbol if found in the second argument association list, or `nil`
 otherwise.
 
 ```
-(get 'a '((a . x) (b . y)))  ; → x
-(get 'z '((a . x) (b . y)))  ; → nil
+(get 'a '((a . x) (b . y)))  ; -> x
+(get 'z '((a . x) (b . y)))  ; -> nil
 ```
 
 > **NOTE:** Uses `equiv?` for key comparisons.
@@ -903,7 +921,7 @@ otherwise.
 This **builtin** unary function returns the head part of a cons cell or list.
 
 ```
-(head (cons 'a 'b))  ; → a
+(head (cons 'a 'b))  ; -> a
 ```
 
 > **NOTE:** This function corresponds to `car` in classic LISP and Scheme.
@@ -916,7 +934,7 @@ This **standard library** unary function returns its argument. Use as identity
 function.
 
 ```
-(id 'x)  ; → x
+(id 'x)  ; -> x
 ```
 
 ---
@@ -928,10 +946,10 @@ This **special form** evaluates the first argument; if it does not evaluate to
 argument is evaluated and returned, or `nil` if no third argument is given.
 
 ```
-(if 'ok 'con 'alt)  ; → con
-(if nil 'con 'alt)  ; → alt
-(if 'ok 'con)       ; → con
-(if nil 'con)       ; → nil
+(if 'ok 'con 'alt)  ; -> con
+(if nil 'con 'alt)  ; -> alt
+(if 'ok 'con)       ; -> con
+(if nil 'con)       ; -> nil
 ```
 
 ---
@@ -942,8 +960,8 @@ This **special form** evaluates the first argument and returns its result
 if it is not `nil`, otherwise the second argument is evaluated and returned.
 
 ```
-(ifnil 'ok 'alt)  ; → ok
-(ifnil nil 'alt)  ; → alt
+(ifnil 'ok 'alt)  ; -> ok
+(ifnil nil 'alt)  ; -> alt
 ```
 
 ---
@@ -954,8 +972,8 @@ This **standard library** unary function prepends `nil` to a list. Use to
 increment tally numbers.
 
 ```
-(inc nil)     ; → (nil)
-(inc '(nil))  ; → (nil nil)
+(inc nil)     ; -> (nil)
+(inc '(nil))  ; -> (nil nil)
 ```
 
 ---
@@ -966,7 +984,7 @@ This **special form** creates a function with arguments as destructured list
 and a sequentially evaluated body, whose last expression is the return value.
 
 ```
-(lambda (x y) (print x) y)  ; → function that prints x and returns y
+(lambda (x y) (print x) y)  ; -> function that prints x and returns y
 ```
 
 ---
@@ -977,7 +995,7 @@ This **special form** creates a scope with a local binding and evaluates its
 body sequentially.
 
 ```
-(let (x 'y) x)  ; → y
+(let (x 'y) x)  ; -> y
 ```
 
 > **NOTE:** Unlike Scheme, this special form allows only a single local binding.
@@ -990,9 +1008,9 @@ body sequentially.
 This **standard library** variadic function constructs a list of its arguments.
 
 ```
-(list)        ; → nil
-(list 'a)     ; → (a)
-(list 'a 'b)  ; → (a b)
+(list)        ; -> nil
+(list 'a)     ; -> (a)
+(list 'a 'b)  ; -> (a b)
 ```
 
 ---
@@ -1003,9 +1021,9 @@ This **standard library** unary predicate answers if the argument is a proper
 list.
 
 ```
-(list? nil)     ; → true
-(list? true)    ; → nil
-(list? '(x y))  ; → true
+(list? nil)     ; -> true
+(list? true)    ; -> nil
+(list? '(x y))  ; -> true
 ```
 
 ---
@@ -1032,7 +1050,7 @@ function to each element of the second argument list and returns the list of
 return values.
 
 ```
-(map inc '(nil (nil)))  ; → ((nil) (nil nil))
+(map inc '(nil (nil)))  ; -> ((nil) (nil nil))
 ```
 
 ---
@@ -1043,8 +1061,8 @@ This **standard library** binary function returns the pair from the second
 argument list whose head is the first argument; otherwise `nil` is returned.
 
 ```
-(member 'b '(a b c))  ; → (b c)
-(member 'd '(a b c))  ; → nil
+(member 'b '(a b c))  ; -> (b c)
+(member 'd '(a b c))  ; -> nil
 ```
 
 > **NOTE:** Uses `equiv?` for list element comparisons.
@@ -1056,7 +1074,7 @@ argument list whose head is the first argument; otherwise `nil` is returned.
 This **builtin** thunk prints a line break; use for output formatting.
 
 ```
-(newline)  ; → nil
+(newline)  ; -> nil
 ```
 
 ---
@@ -1067,8 +1085,8 @@ This **special symbol** represents the empty list; and is also the only value
 evaluating to "false". Equivalently, `'()` can be used for `nil`.
 
 ```
-nil  ; → nil
-'()  ; → nil
+nil  ; -> nil
+'()  ; -> nil
 ```
 
 ---
@@ -1078,10 +1096,10 @@ nil  ; → nil
 This is a **standard alias** for `empty?`; use as test for `nil`.
 
 ```
-(nil? nil)     ; → true
-(nil? '())     ; → true
-(nil? _)       ; → nil
-(nil? (list))  ; → true
+(nil? nil)     ; -> true
+(nil? '())     ; -> true
+(nil? _)       ; -> nil
+(nil? (list))  ; -> true
 ```
 
 ---
@@ -1091,8 +1109,8 @@ This is a **standard alias** for `empty?`; use as test for `nil`.
 This is a **standard alias** for `empty?`; use for inverting predicate results.
 
 ```
-(not nil)   ; → true
-(not true)  ; → nil
+(not nil)   ; -> true
+(not true)  ; -> nil
 ```
 
 ---
@@ -1103,10 +1121,10 @@ This **standard library** binary predicate answers if any argument is not `nil`;
 use to simplify compound conditionals.
 
 ```
-(or? nil nil)    ; → nil
-(or? nil true)   ; → true
-(or? true nil)   ; → true
-(or? true true)  ; → true
+(or? nil nil)    ; -> nil
+(or? nil true)   ; -> true
+(or? true nil)   ; -> true
+(or? true true)  ; -> true
 ```
 
 > **NOTE:** Unlike in Scheme, this is not a special form of variadic arguments
@@ -1121,9 +1139,9 @@ This **standard library** unary predicate answers if the argument is not an
 atom.
 
 ```
-(pair? 'a)      ; → nil
-(pair? '(a b))  ; → true
-(pair? nil)     ; → nil
+(pair? 'a)      ; -> nil
+(pair? '(a b))  ; -> true
+(pair? nil)     ; -> nil
 ```
 
 ---
@@ -1133,9 +1151,9 @@ atom.
 This **builtin** variadic procedure prints its arguments to the standard output.
 
 ```
-(print 'hi)              ; → nil
-(print 'hello _ 'world)  ; → nil
-(print '(a b))           ; → nil
+(print 'hi)              ; -> nil
+(print 'hello _ 'world)  ; -> nil
+(print '(a b))           ; -> nil
 ```
 
 ---
@@ -1147,7 +1165,7 @@ it and a line break; if given, the second argument is printed before the first,
 followed by `: `.
 
 ```
-(printid '42 'answer)  ; → 42
+(printid '42 'answer)  ; -> 42
 ```
 
 ---
@@ -1158,9 +1176,9 @@ This **standard library** variadic procedure prints its arguments to the
 standard output and appends a line break.
 
 ```
-(println 'hi)              ; → nil
-(println 'hello _ 'world)  ; → nil
-(println '(a b))           ; → nil
+(println 'hi)              ; -> nil
+(println 'hello _ 'world)  ; -> nil
+(println '(a b))           ; -> nil
 ```
 
 ---
@@ -1171,10 +1189,10 @@ This **builtin** unary predicate answers if its argument is a closure or builtin
 function. For special forms, this predicate returns `nil`.
 
 ```
-(proc? map)    ; → true
-(proc? proc?)  ; → true
-(proc? nil)    ; → nil
-(proc? if)     ; → nil
+(proc? map)    ; -> true
+(proc? proc?)  ; -> true
+(proc? nil)    ; -> nil
+(proc? if)     ; -> nil
 ```
 
 ---
@@ -1188,10 +1206,10 @@ and the second argument as tail, if no pair with the first argument symbol as
 head is listed in the third argument.
 
 ```
-(put 'hello 'world nil)               ; → ((hello . world))
-(put 'one 'uno '((one . a)))          ; → ((one . uno))
-(put 'two 'b '((one . a)))            ; → ((one . a) (two . b))
-(put 'two 'z '((one . a) (two . b)))  ; → ((one . a) (two . z))
+(put 'hello 'world nil)               ; -> ((hello . world))
+(put 'one 'uno '((one . a)))          ; -> ((one . uno))
+(put 'two 'b '((one . a)))            ; -> ((one . a) (two . b))
+(put 'two 'z '((one . a) (two . b)))  ; -> ((one . a) (two . z))
 ```
 
 ---
@@ -1207,8 +1225,8 @@ This **standard alias** is for `exit`.
 This **special form** returns its argument unevaluated.
 
 ```
-(quote a)  ; → a
-'a         ; → a
+(quote a)  ; -> a
+'a         ; -> a
 ```
 
 ---
@@ -1245,8 +1263,8 @@ This **standard library** function reverses its first argument list and appends
 the second argument list. Use also to reverse a list.
 
 ```
-(revpend (list 'a 'b 'c) '(d e))  ; → (c b a d e)
-(revpend (list 'a 'b 'c))         ; → (c b a)
+(revpend (list 'a 'b 'c) '(d e))  ; -> (c b a d e)
+(revpend (list 'a 'b 'c))         ; -> (c b a)
 ```
 
 ---
@@ -1268,7 +1286,7 @@ resolves to the enclosing `lambda`. Outside a `lambda`, `self` is undefined.
 ```
 ((lambda (x)
   (if (empty? x) nil
-                 (self (tail x)))) (list nil nil))  ; → nil
+                 (self (tail x)))) (list nil nil))  ; -> nil
 ```
 
 > **NOTE:** `self` always refers to the innermost `lambda`.
@@ -1280,7 +1298,7 @@ resolves to the enclosing `lambda`. Outside a `lambda`, `self` is undefined.
 This **builtin** unary predicate answers if its argument is a symbol.
 
 ```
-(symbol? 'a)  ; → true
+(symbol? 'a)  ; -> true
 ```
 
 ---
@@ -1290,7 +1308,7 @@ This **builtin** unary predicate answers if its argument is a symbol.
 This **builtin** unary function returns the tail part of a cons cell.
 
 ```
-(tail (cons 'a 'b))  ; → b
+(tail (cons 'a 'b))  ; -> b
 ```
 
 > **NOTE:** This function corresponds to `cdr` in classic LISP and Scheme.
@@ -1302,7 +1320,7 @@ This **builtin** unary function returns the tail part of a cons cell.
 This **special symbol** evaluates to true. Use as a generic "true" value.
 
 ```
-true  ; → true
+true  ; -> true
 ```
 
 ---
@@ -1312,7 +1330,7 @@ true  ; → true
 This **special symbol** evaluates to a symbol identifying the version of SLED.
 
 ```
-ver  ; → sled-0.8
+ver  ; -> sled-0.9
 ```
 
 ---
@@ -1322,8 +1340,8 @@ ver  ; → sled-0.8
 This is a **standard alias** for `empty?`; use for testing tally numbers.
 
 ```
-(zero? nil)     ; → true
-(zero? '(nil))  ; → nil
+(zero? nil)     ; -> true
+(zero? '(nil))  ; -> nil
 ```
 
 ## Usage
@@ -1334,6 +1352,8 @@ This is a **standard alias** for `empty?`; use for testing tally numbers.
 * Uses real mode "small memory model" (64K data segment and 64K code segment)
 * Minimally, a 286 CPU with 256K RAM should be sufficient
 * Run the shell script `./sled.sh` (auto-selects the installed DOSBox) on Linux, BSD, macOS, or Unix
+* Start a demo from the REPL `(load 'demos\\ab.scm)`
+* Under iOS, rename the unpacked folder to `sled.idos`
 * Redirected input, i.e. `sled < script.scm`, works (`read` still reads from the keyboard)
 * Building SLED requires [Microsoft C Compiler](https://github.com/davidly/dos_compilers) or [Open Watcom](https://github.com/open-watcom/open-watcom-v2), as well as `make`
 * Build with MS C 6.0A: `make build_msc` (Compiler location via `MSC`)
@@ -1409,8 +1429,7 @@ The color palette is the default 16 EGA colors:
 * A `.hex` file is a plain text file.
 * It consists of lines of text of the same length,
 * each character corresponds to a pixel,
-* allowed characters: `0`,`1`,`2`,`3`,`4`,`5`,`6`,`7`,`8`,`9`,`A`,`B`,`C`,`D`,`E`,`F`,
-* in particular only uppercase letters for A-F,
+* allowed characters: `0`,`1`,`2`,`3`,`4`,`5`,`6`,`7`,`8`,`9`,`A`,`a`,`B`,`b`,`C`,`c`,`D`,`d`,`E`,`e`,`F`,`f`
 * and `.` for a transparent pixel.
 * All lines need to have the same length.
 * Maximum size is 80x48.
@@ -1469,8 +1488,8 @@ The `key` command waits for one of the following keys to be pressed:
 | Down-Arrow    |  `dn`  |
 | Left-Arrow    |  `lt`  |
 | Right-Arrow   |  `rt`  |
-| z (US layout) |  `b1`  |
-| x (US layout) |  `b2`  |
+| Space         |  `b1`  |
+| c             |  `b2`  |
 
 #### Commands
 
@@ -1481,28 +1500,29 @@ The `key` command waits for one of the following keys to be pressed:
 
 ---
 
-##### `scm 'draw <sym1> <sym2> [<sym3>]`
+##### `scm 'draw <sym1> [<sym2> [<sym3>]]`
 
 This **scm** command draws a loaded image identified by the first symbol argument
 to the double buffer. It is stacked on the left (`'l`), right (`'r`),
 top (`'t`), bottom (`'b`), or centered (`'c`) specified by the second symbol
-argument, and optionally flipped via a non-`nil` third symbol argument. On
-success `nil` is returned.
+argument. Optionally via the third argument, flip `f` the image horizontally,
+or skip `s` drawing the image, only adjust the edge. On success `nil` is
+returned.
 
 ```
-(scm 'draw 'img 'c)  ; → nil
+(scm 'draw 'img 'c)  ; -> nil
 ```
 
 ---
 
 ##### `scm 'key`
 
-This **scm** command waits for one of eight keys and returns an associated symbol:
-"Escape" `'es`, "Enter" `'en`, "Up" `'up`, "Down" `'dn`, "Left" `'lt`,
-"Right" `'rt`, "z" `'b1`, "x" `'b2`.
+This **scm** command waits for one of eight keys and returns an associated
+symbol: "Escape" `'es`, "Enter" `'en`, "Up" `'up`, "Down" `'dn`, "Left" `'lt`,
+"Right" `'rt`, "Space" `'b1`, "c" `'b2`.
 
 ```
-(scm 'key)  ; → es
+(scm 'key)  ; -> es
 ```
 
 ---
@@ -1515,7 +1535,7 @@ symbol argument as the file path, and associates it to that symbol in the first
 argument. On success `nil` is returned.
 
 ```
-(scm 'load 'img 'hex)  ; → nil
+(scm 'load 'img 'hex)  ; -> nil
 ```
 
 > **NOTE:** `scm 'load` can load [XPM2](https://en.wikipedia.org/wiki/X_PixMap#XPM2)
@@ -1529,7 +1549,7 @@ argument. On success `nil` is returned.
 This **scm** command resets the edge counters.
 
 ```
-(scm 'reset)  ; → nil
+(scm 'reset)  ; -> nil
 ```
 
 ---
@@ -1541,7 +1561,7 @@ wrong video mode is set an error is raised, if `scm` is not builtin `nil` is
 returned.
 
 ```
-(scm 'set?)  ; → true
+(scm 'set?)  ; -> true
 ```
 
 > **NOTE:** `scm` requires video mode 3 (DOS EGA/VGA default) is set before
@@ -1551,11 +1571,12 @@ returned.
 
 ##### `scm 'show`
 
-This **scm** command copies the double buffer to the screen buffer. Also the edge
-counters are reset, the double buffer is cleared, page 0 is set, and the cursor is set to row 24.
+This **scm** command copies the double buffer to the screen buffer. Also, the
+edge counters are reset, the double buffer is cleared, and the cursor is set to
+row 24.
 
 ```
-(scm 'show)  ; → nil
+(scm 'show)  ; -> nil
 ```
 
 ---

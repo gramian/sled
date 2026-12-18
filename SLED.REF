@@ -1,0 +1,117 @@
+╔═════════════════════════════════════════════════════════════════1/2═╗
+║                     SLED Quick Reference (v0.9)                     ║
+╠══ Running ══════════════════════════════════════════════════════════╣
+║ SLED                 Start interactive REPL (loads sled.scm)        ║
+║ SLED prog.scm        Load prog.scm file, then enter REPL            ║
+║ SLED /B prog.scm     Load prog.scm file, then exit                  ║
+║ SLED /I prog.scm     Load prog.scm file, ignore errors, then exit   ║
+║ SLED /?              Show command-line usage help                   ║
+║ SLED < prog.scm      Pipe prog.scm file contents into REPL          ║
+║ SLED > output.log    Redirects REPL output to output.log file       ║
+╠══ Syntax ═══════════════════════════════════════════════════════════╣
+║ - S-expressions: atoms (symbols, nil), pairs (a . b), lists (a b c) ║
+║ - Symbols: up to 16 chars, case-insensitive (folded to lowercase)   ║
+║ - Symbol chars: a-z 0-9 ? - _ . (no leading dot though)             ║
+║ - or \-escaped (not $ ( ) ' CR LF NUL), \\ = \ for paths            ║
+║ - No numbers or string data types, only symbols and pairs (lists)   ║
+║ - Comments: ; to end of line, or balanced (comment ...) blocks      ║
+╠══ Semantics ════════════════════════════════════════════════════════╣
+║ - Lexical scope; locals shadow globals; define is always global     ║
+║ - Eager left-to-right evaluation                                    ║
+║ - Tail calls: lambda let begin if ifnil case apply, cons (2nd arg)  ║
+║ - Missing lambda args default to nil; dotted param gets rest list   ║
+║ - Immutable: pairs, reserved/builtin names, sled.scm definitions    ║
+║ - Error: prints ? msg: form, aborts the top-level form, ans = err   ║
+╠══ From Scheme ══════════════════════════════════════════════════════╣
+║ car / cdr   -> head / tail                                          ║
+║ null?       -> empty? / nil?                                        ║
+║ eq?         -> equiv?                                               ║
+║ display     -> print                                                ║
+║ #t / #f     -> true / nil (empty list is falsy)                     ║
+║ let         -> single binding only: (let (v e) body ...)            ║
+╠══ Graphics ═════════════════════════════════════════════════════════╣
+║ - Super Character Mode (SCM)                                        ║
+║ - Start in text mode 3 with 80x25 characters (MODE CO80) EGA/VGA    ║
+║ - 80x48 pixel with 16 colors (DOS EGA colors)                       ║
+║ - Row 24 is a text status line; avoid newline there (it scrolls)    ║
+║ - Keys: es Esc, en Enter, up dn lt rt Arrows, b1 Space, b2 c        ║
+╠══ Parser ═══════════════════════════════════════════════════════════╣
+║ $     End of input at top-level (exits parser / REPL)               ║
+║ '     Shorthand for (quote expr)                                    ║
+║ ?     At REPL top-level, list special, builtin, and stdlib symbols  ║
+║ Ctrl+Break: Abort a running evaluation; Ctrl+C: Abort input         ║
+╠══ Special Symbols ══════════════════════════════════════════════════╣
+║ ans   Previous top-level evaluation result                          ║
+║ err   Symbol representing an error signal                           ║
+║ nil   Empty list and sole boolean false                             ║
+║ self  Current lambda closure (for anonymous recursion)              ║
+║ true  Generic boolean true                                          ║
+║ ver   Bound to the SLED version symbol (sled-0.9)                   ║
+╠══ Special Forms ════════════════════════════════════════════════════╣
+║ (begin expr ...)             Eval sequentially; return last / nil   ║
+║ (case k (s e ...) ... def)   Match k to clause head s, else def     ║
+║ (comment ...)                Ignore enclosed content (balanced)     ║
+║ (define sym expr)            Global binding of sym to expr          ║
+║ (if pred then [else])        Branch on non-nil pred (else: nil)     ║
+║ (ifnil expr alt)             Return expr if non-nil, else alt       ║
+║ (lambda params expr ...)     Create closure (params: list / sym)    ║
+║ (let (sym expr) body ...)    Local binding of sym for body          ║
+║ (quote expr)                 Return expr unevaluated ('expr)        ║
+╚═════════════════════════════════════════════════════════════════════╝
+╔═════════════════════════════════════════════════════════════════2/2═╗
+║                     SLED Quick Reference (v0.9)                     ║
+╠══ Builtin Functions ════════════════════════════════════════════════╣
+║ (head lst) / (tail lst)      First element / rest of pair lst       ║
+║ (cons a d)                   Construct pair (a . d)                 ║
+║ (atom? x)                    True if x is not a pair (or list)      ║
+║ (symbol? x)                  True if x is a symbol (nil is not)     ║
+║ (proc? x)                    True if x is a closure or builtin      ║
+║ (empty? x)                   True if x is nil                       ║
+║ (defined? sym)               True if sym has a global binding       ║
+║ (eof? x)                     True if x is *eot* (end-of-file)       ║
+║ (equiv? x y)                 Identity (pointer) equality            ║
+║ (apply fn args)              Call fn with argument list args        ║
+║ (print x ...)                Print expressions; returns nil         ║
+║ (newline)                    Print DOS newline (CR+LF)              ║
+║ (error sym [x])              Signal error sym (optional value x)    ║
+║ (load sym [ie])              Load file sym; ignore errors if ie     ║
+║ (read)                       Read one symbol from console (CON)     ║
+║ (gc [show])                  Collect garbage; bar if show non-nil   ║
+║ (env)                        Print user-defined global bindings     ║
+║ (exit)                       Exit SLED (REPL or script)             ║
+║ (restart [sym])              Reset VM, reload stdlib (and file sym) ║
+║ (scm cmd [a [b [c]]])        Super Character Mode graphics          ║
+╠══ Standard Library Aliases ═════════════════════════════════════════╣
+║ _                            Alias for '\  (space symbol)           ║
+║ br                           Alias for newline                      ║
+║ nil? not zero?               Aliases for empty?                     ║
+║ quit                         Alias for exit                         ║
+╠══ Standard Library Functions ═══════════════════════════════════════╣
+║ (and? x y) / (or? x y)       Strict boolean AND / OR                ║
+║ (list x ...)                 Return list of evaluated arguments     ║
+║ (append l x)                 Concatenate list l with x              ║
+║ (revpend l [a])              Reverse list l prepended onto a        ║
+║ (map f l)                    Apply unary f to each item in l        ║
+║ (member x l)                 First tail of l whose head is equiv? x ║
+║ (pair? x)                    True if x is a cons pair               ║
+║ (list? x)                    True if x is a proper list             ║
+║ (equal? x y)                 True if recursively structurally equal ║
+║ (drop x y)                   Drop length-of-x items from list y     ║
+║ (put k v l) / (get k l)      Upsert / lookup key k in alist l       ║
+║ (inc x) / (dec x)            Increment / decrement unary tally      ║
+║ (id x)                       Identity function (returns x)          ║
+║ (compose x f ...)            Pipe x left-to-right through f ...     ║
+║ (assert x sym)               Raise error sym if x is nil, else x    ║
+║ (println x ...)              Print arguments followed by newline    ║
+║ (printid x [tag])            Print x (with tag:) and return x       ║
+║ (error?)                     True if ans is equiv? to err           ║
+╠══ Super Character Mode ═════════════════════════════════════════════╣
+║ (scm 'key)                   Wait for key (up dn lt rt es en b1 b2) ║
+║ (scm 'set?)                  Init SCM; returns true if available    ║
+║ (scm 'load name ext [dir])   Load hex/XPM2 sprite into VRAM pool    ║
+║ (scm 'draw name [e [m]])     Draw sprite (e:c t b l r; m:flip/skip) ║
+║ (scm 'reset)                 Reset edge-stacking bounds             ║
+║ (scm 'show)                  Flush double buffer to screen & clear  ║
+╠══ Further Info ═════════════════════════════════════════════════════╣
+║ Website:  https://sled.neocities.org                                ║
+╚═════════════════════════════════════════════════════════════════════╝

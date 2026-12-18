@@ -1,5 +1,5 @@
 #define NAME "sled"
-#define VERSION "0.8"
+#define VERSION "0.9"
 #define TITLE "SLED - Schemy LISP en DOS (" VERSION ")"
 
 #if !defined(__SMALL__) && !defined(M_I86SM) && !defined(_M_I86SM)
@@ -83,7 +83,7 @@ char Restartbuf[SYMLEN+1];
 
 // Reader
 struct { sint fd, pos, len, next; char buf[BUFLEN]; } IOstack[2 + NLOAD];
-int IOdepth;
+sint IOdepth;
 #define IO IOstack[IOdepth]
 
 // Control
@@ -228,7 +228,7 @@ void sys_fresh(const char* s) {
 
 // Accessors ###################################################################
 
-#define car(x)        (Heap[(x)].a & PTR_MASK)
+#define car(x)        (Heap[(x)].a)
 #define cdr(x)        (Heap[(x)].d)
 
 #define caar(x)       car(car(x))
@@ -241,7 +241,8 @@ void sys_fresh(const char* s) {
 #define set_car(x, v) (Heap[(x)].a = (v))
 #define set_cdr(x, v) (Heap[(x)].d = (v))
 
-#define symstr(n)     (Symtab + car(n))  // Convert symbol to string
+#define ptr(a)        ((a) & PTR_MASK)
+#define symstr(n)     (Symtab + ptr(car(n)))  // Convert symbol to string
 
 // Predicates ##################################################################
 
@@ -477,10 +478,12 @@ void _fastcall vpush(node n) {
 
 // Pop from value stack
 node vpop(void) {
-    node n;
-    if (Vstack == NIL) fatal("vstack empty");
-    n = car(Vstack);
-    Vstack = cdr(Vstack);
+    node n, p = Vstack;
+    if (p == NIL) fatal("vstack empty");
+    n = car(p);
+    Vstack = cdr(p);
+    set_cdr(p, Freelist);
+    Freelist = p;
     return n;
 }
 
@@ -546,7 +549,7 @@ void iopop(void) {
 
 // Read character (and print prompt)
 sint read_char(void) {
-    uint c;
+    sint c;
     if (Interrupted) return EOT;
     if (IO.next != EOT) {
         c = IO.next;
@@ -587,7 +590,7 @@ node read_sym(sint c) {
             if ((c == 0) || (c == '\r') || (c == '\n') || (c == '$') ||
                 (c == '(') || (c == ')') || (c == '\'')) bad = Badsymbol;
         } else if ((c >= 'A') && (c <= 'Z')) c += 32;
-        if (i < SYMLEN) sym[i++] = c; else bad = "overlong";
+        if (i < SYMLEN) sym[i++] = (char) c; else bad = "overlong";
         c = read_char();
     }
     sym[i] = 0;
@@ -653,12 +656,11 @@ node parse_list(void) {
         if (VOID == n) continue;
         if (DOT == n) {
             BREAK_IF(NIL == t, n, Badpair, VOID);
-            n = parse();
+            do n = parse(); while (VOID == n);
             if (ERR == n) break;
-            BREAK_IF((EOT == n) || (VOID == n) ||
-                     (RPAREN == n) || (DOT == n), n, Badpair, VOID);
+            BREAK_IF((EOT == n) || (RPAREN == n) || (DOT == n), n, Badpair, VOID);
             set_cdr(t, n);
-            n = parse();
+            do n = parse(); while (VOID == n);
             BREAK_IF((ERR != n) && (RPAREN != n), n, Badpair, VOID);
             break;
         }
@@ -724,11 +726,9 @@ node load(const char *s, bool ie);  // forward: load -> eval -> builtin -> load
 // Browse environment
 node _fastcall lookup(node n) /*pure*/ {
     register node e, b;
-    if (n >= NRESERVED) {
-        for (e = Env; e != NIL; e = cdr(e)) {
-            b = car(e);
-            if (car(b) == n) return cdr(b);
-        }
+    for (e = Env; e != NIL; e = cdr(e)) {
+        b = car(e);
+        if (car(b) == n) return cdr(b);
     }
     return cdr(n);
 }
@@ -754,7 +754,7 @@ char mpop(void) {
 
 // Apply function (with tail-call optimization)
 node funapp(node c, node a) {
-    node v = car(c), b = cdr(c);
+    node v = ptr(car(c)), b = cdr(c);
     if (!isTail()) { vpush(Env); mpush(MRETN); }
     Env = car(b);
     for (; !isAtom(v); v = cdr(v)) {  // bind args (missing ones are nil)
@@ -783,6 +783,8 @@ node special(node x) {
             return ad;       // predicate
         case S_CASE:    // (case any (sym any ...) ... any)
             SYNTAX_IF(x, 2, -1);
+            for (hd = cdr(tl); cdr(hd) != NIL; hd = cdr(hd))
+                ERROR_IF(isAtom(car(hd)) || !isAtom(caar(hd)) || badarity(car(hd), 0, -1), Syntax, x);
             mpush(MCASE);
             vpush(cdr(tl));  // clauses, then the default expression
             return ad;       // key
@@ -800,7 +802,7 @@ node special(node x) {
         case S_LAMBDA:  // (lambda lst any ...)
             SYNTAX_IF(x, 2, -1);
             ERROR_IF(badparams(ad), Syntax, x);
-            tl = cons(Env, cdr(tl));
+            tl = cons(NIL, cdr(tl));
             tl = cons(ad, tl);
             Heap[tl].a |= CLOS_TAG;  // add closure tag
             hd = bind(S_self, tl);
@@ -911,7 +913,7 @@ node builtin(node x) {
         case F_SCM:        // (scm sym [sym [sym [sym]]])
             return scm(x);
         default:
-            return error("not callable", x);
+            return error(Type, x);
     }
 }
 
@@ -936,7 +938,7 @@ node eval(node x) {
                 Acc = car(n);
             case MEXPR:   // evaluate Acc as an expression
                 if (isAtom(Acc)) {
-                    if (isSymbol(Acc)) {
+                    if ((Acc >= NRESERVED) && isSymbol(Acc)) {
                         n = Acc;
                         Acc = lookup(Acc);
                         BREAK_IF(UNDEF == Acc, Acc, Undefined, n);
@@ -981,7 +983,7 @@ node eval(node x) {
                     m = MEXPR;
                     break;
                 }
-                BREAK_IF(n != NIL, Acc, "improper call", n);
+                BREAK_IF(n != NIL, Acc, "bad call", n);
                 i = car(Vstack);
                 for (Acc = NIL; i != NIL; i = n) {  // reverse
                     n = cdr(i);
@@ -1045,10 +1047,11 @@ node eval(node x) {
                 break;
             case MCASE:   // resume after evaluating "case" key
                 n = vpop();  // clauses, then default
-                while ((cdr(n) != NIL) && (isAtom(car(n)) ||
-                       (caar(n) != Acc))) n = cdr(n);
-                Acc = (cdr(n) == NIL) ? car(n) : cons(S_BEGIN, cdar(n));
-                m = MEXPR;
+                while ((cdr(n) != NIL) && (caar(n) != Acc)) n = cdr(n);
+                Acc = car(n);
+                if (cdr(n) == NIL) m = MEXPR;
+                else if (NIL == (n = cdr(Acc))) { Acc = NIL; m = mpop(); }
+                else { vpush(n); m = MBEGIN; }
                 break;
             case MCHAIN:  // close the cons chain
                 set_cdr(vpop(), Acc);
@@ -1095,31 +1098,23 @@ node load(const char *s, bool ie) {
 
 // Entrypoint ##################################################################
 
-// Register reserved symbols (needs to be same sequence as in enum)
+// Register reserved symbols
 void reserved(void) {
-    const char* names[NRESERVED];
+    static const char* const names[NRESERVED] = { // requires same order as enum
+        "begin", "case", "define", "if",
+        "ifnil", "lambda", "let", "quote",
+
+        "apply", "atom?", "cons", "defined?",
+        "empty?", "env", "eof?", "equiv?",
+        "error", "exit", "gc", "head",
+        "load", "newline", "print", "proc?",
+        "read", "restart", "symbol?", "tail",
+        "scm",
+
+        "comment", "err", "?", "true",
+        NAME "-" VERSION
+    };
     uint i;
-
-    names[S_BEGIN]  = "begin";     names[S_CASE]    = "case";
-    names[S_DEFINE] = "define";    names[S_IF]      = "if";
-    names[S_IFNIL]  = "ifnil";     names[S_LAMBDA]  = "lambda";
-    names[S_LET]    = "let";       names[S_QUOTE]   = "quote";
-
-    names[F_APPLY]  = "apply";     names[F_ATOM]    = "atom?";
-    names[F_CONS]   = "cons";      names[F_DEFINED] = "defined?";
-    names[F_EMPTY]  = "empty?";    names[F_ENV]     = "env";
-    names[F_EOF]    = "eof?";      names[F_EQUIV]   = "equiv?";
-    names[F_ERROR]  = "error";     names[F_EXIT]    = "exit";
-    names[F_GC]     = "gc";        names[F_HEAD]    = "head";
-    names[F_LOAD]   = "load";      names[F_NEWLINE] = "newline";
-    names[F_PRINT]  = "print";     names[F_PROC]    = "proc?";
-    names[F_READ]   = "read";      names[F_RESTART] = "restart";
-    names[F_SYMBOL] = "symbol?";   names[F_TAIL]    = "tail";
-    names[F_SCM]    = "scm";
-
-    names[K_COMMENT] = "comment";  names[K_ERR]     = "err";
-    names[K_HELP]    = "?";        names[K_TRUE]    = "true";
-    names[K_VERSTR]  = NAME "-" VERSION;
 
     for (i = 0; i < NRESERVED; i++) add_sym(names[i], SPCL);
 
@@ -1130,13 +1125,11 @@ void reserved(void) {
 
 // Build standard library path
 void stdpath(char* buf, const char* exe) {
-    char *dir = buf, *p = buf, *end = buf + PATHLEN - sizeof(STDLIB);
-    for (; *exe; exe++) {
-        if (p >= end) { dir = buf; break; }
-        *p++ = *exe;
-        if ((*exe == '\\') || (*exe == ':')) dir = p;
-    }
-    strcp(dir, STDLIB);
+    const char *s, *dir = exe;
+    for (s = exe; *s; s++) if ((*s == '\\') || (*s == ':')) dir = s + 1;
+    if ((uint) (dir - exe) > PATHLEN - sizeof(STDLIB)) dir = exe;
+    while (exe < dir) *buf++ = *exe++;
+    strcp(buf, STDLIB);
 }
 
 // Reset state
@@ -1148,15 +1141,15 @@ void reset(void) {
 }
 
 // Entrypoint
-int _cdecl main(sint argc, char **argv) {
+sint _cdecl main(sint argc, char **argv) {
     char opt = ((argc > 1) && (argv[1][0] == '/') && argv[1][1] && !argv[1][2]) ? argv[1][1] : 0;
     bool ignore = (opt == 'i') || (opt == 'I'),
          batch = ignore || (opt == 'b') || (opt == 'B'),
          status = 0;
-    static char stdlib[PATHLEN];  // max full file path can be 79 chars in DOS
+    char stdlib[PATHLEN];  // max full file path can be 79 chars in DOS
 
     // Welcome banner
-    sys_stamp(DOS_EOL TITLE DOS_EOL DOS_EOL);
+    sys_stamp(DOS_EOL "; " TITLE DOS_EOL DOS_EOL);
 
     // Help screen
     if (opt && (!batch || (argc < 3))) {
@@ -1195,7 +1188,7 @@ int _cdecl main(sint argc, char **argv) {
 
     // Load script CLI arguments
     if (Restartbuf[0]) {
-        status = (load(Restartbuf, FALSE) == K_ERR);
+        status = (load(Restartbuf, ignore) == K_ERR);
         if (!Restart) Restartbuf[0] = 0;
     } else if (argc > 1) {
         status = (load(batch ? argv[2] : argv[1], ignore) == K_ERR);
@@ -1232,7 +1225,7 @@ int _cdecl main(sint argc, char **argv) {
     }
 
     // Exit banner
-    sys_fresh(DOS_EOL "Bye" DOS_EOL DOS_EOL);
+    if (!batch) sys_fresh(DOS_EOL "Bye" DOS_EOL DOS_EOL);
 
     return status;
 }

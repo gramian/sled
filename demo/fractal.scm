@@ -1,9 +1,13 @@
 ;;;; fractal.scm
 
-;; Pascal triangle for mod 2
+;; Logical XOR (using empty? as negation for nil/truthy values)
+(define xor (lambda (a b)
+  (if a (empty? b) b)))
+
+;; Pascal triangle for mod 2 (based on rule-90 cellular automaton)
 (define pascal (lambda (left l)
   (if (empty? l) (cons left nil)
-    (cons (if left (empty? (head l)) (head l))
+    (cons (xor left (head l))
           (self (head l) (tail l))))))
 
 ;; Draw one row

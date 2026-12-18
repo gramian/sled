@@ -48,7 +48,7 @@ bench:
 
 demos:
 	$(call dosbox,25000) \
-		-c "DEMO"
+		-c "BUILD DEMOS"
 
 run:
 	$(call dosbox,25000) \

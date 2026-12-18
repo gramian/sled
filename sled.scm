@@ -102,7 +102,7 @@
 (define pair? (lambda (x)
   (if (atom? x) nil true)))
 
-;; Returns first argument after printing (optional second) first argument
+;; Returns first argument after printing (optionally second then) first argument
 (define printid (lambda (x y)
   (if y (print y '\:\ ))
   (print x)
